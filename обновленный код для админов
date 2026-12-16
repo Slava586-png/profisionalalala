@@ -1,0 +1,138 @@
+import random
+
+
+def calculate_dumplings(ingredients, one_piece_weight, portions=1):
+    """Рассчитывает правдоподобное количество пельменей с учётом ручной лепки."""
+    if not one_piece_weight:
+        return 0
+
+
+    total_weight = sum(amount for prod, amount in ingredients.items() if "(г)" in prod)
+
+
+    base_pieces = round(total_weight / one_piece_weight)
+
+
+    return sum(base_pieces + random.randint(-1, 1) for _ in range(portions))
+
+
+def format_amount(product_name, amount):
+    """Переводит граммы в кг и миллилитры в литры, если значение >= 1000."""
+    if "(г)" in product_name and amount >= 1000:
+        clean_name = product_name.replace("(г)", "(кг)")
+        return clean_name, f"{amount / 1000:.2f}"
+    elif "(мл)" in product_name and amount >= 1000:
+        clean_name = product_name.replace("(мл)", "(л)")
+        return clean_name, f"{amount / 1000:.2f}"
+    return product_name, str(amount)
+
+
+def admin_panel():
+
+    recipes = {
+        "1": ("Сибирские классика", {"Тесто (г)": 120, "Фарш свино-говяжий (г)": 180}, 16),
+        "2": ("С курицей и зеленью", {"Тесто (г)": 120, "Фарш куриный (г)": 170, "Зелень (г)": 15}, 15),
+        "3": ("Таёжные с олениной", {"Тесто (г)": 120, "Фарш из оленины (г)": 180}, 17),
+        "4": ("С индейкой и сыром", {"Тесто (г)": 120, "Фарш из индейки (г)": 150, "Сыр моцарелла (г)": 30}, 16),
+        "5": ("Рыбные с щукой", {"Тесто (г)": 120, "Филе щуки (г)": 180}, 16),
+        "6": ("Жареные с чесноком", {"Тесто (г)": 120, "Фарш свино-говяжий (г)": 180, "Масло для жарки (мл)": 40}, 16),
+        "7": ("Уральские с бараниной", {"Тесто (г)": 120, "Фарш из баранины (г)": 180, "Зелень (г)": 15}, 17),
+        "8": ("С белыми грибами", {"Тесто (г)": 120, "Белые грибы (г)": 160, "Лук репчатый (г)": 25}, 15),
+        "9": ("Морс клюквенный", {"Морс клюквенный (мл)": 500}, 0),
+        "10": ("Молоко домашнее", {"Молоко (мл)": 300}, 0),
+        "11": ("Кола классическая", {"Кола (мл)": 500}, 0),
+        "12": ("Сметана 20%", {"Сметана (г)": 50}, 0),
+        "13": ("Острая аджика", {"Аджика (г)": 40}, 0),
+    }
+
+
+    today_orders = {
+        "1": 14,
+        "2": 8,
+        "6": 5,
+        "9": 12,
+        "12": 18,
+    }
+
+    password = input("Введите пароль администратора (1234): ").strip()
+    if password != "1234":
+        print("❌ Доступ запрещён: неверный пароль.")
+        return
+
+    while True:
+        print("\n" + "=" * 56)
+        print("🔐 ПАНЕЛЬ АДМИНИСТРАТОРА ПЕЛЬМЕННОЙ".center(56))
+        print("=" * 56)
+        print("1. Посмотреть техкарту и выход блюда")
+        print("2. Посмотреть статистику и расход продуктов за сегодня")
+        print("0. Выйти из админки")
+        print("=" * 56)
+
+        choice = input("Выберите пункт меню: ").strip()
+
+        if choice == "0":
+            print("Выход из панели администратора.")
+            break
+
+        elif choice == "1":
+            print("\n--- СПИСОК БЛЮД И НАПИТКОВ ---")
+            for num, (name, _, _) in recipes.items():
+                print(f"{num:>2}. {name}")
+
+            dish_id = input("\nВведите номер блюда (или 0 для отмены): ").strip()
+            if dish_id == "0":
+                continue
+            if dish_id in recipes:
+                name, ingredients, piece_weight = recipes[dish_id]
+                print(f"\n📋 Расход продуктов на 1 порцию «{name}»:")
+                for product, amount in ingredients.items():
+                    print(f"   • {product:<30} {amount}")
+
+                if piece_weight > 0:
+                    pieces = calculate_dumplings(ingredients, piece_weight, portions=1)
+                    print(f"   🥟 Выход по техкарте: ~{pieces} шт. (средний вес 1 шт. — {piece_weight} г)")
+            else:
+                print("  ! Блюда с таким номером нет в базе.")
+
+        elif choice == "2":
+            print("\n" + "=" * 56)
+            print("📊 ЗАКАЗАНО ЕДЫ ЗА СЕГОДНЯ".center(56))
+            print("=" * 56)
+
+            if not today_orders:
+                print("Сегодня заказов ещё не было.")
+            else:
+                total_portions = 0
+                total_dumplings = 0
+                total_products = {}
+
+                for dish_id, count in today_orders.items():
+                    name, ingredients, piece_weight = recipes[dish_id]
+                    total_portions += count
+
+                    pieces = calculate_dumplings(ingredients, piece_weight, portions=count)
+                    total_dumplings += pieces
+
+                    pieces_info = f"(~{pieces} шт.)" if pieces > 0 else ""
+                    print(f"• {name:<28} {count:>3} порц. {pieces_info}")
+
+
+                    for product, amount in ingredients.items():
+                        total_products[product] = total_products.get(product, 0) + (amount * count)
+
+                print("-" * 56)
+                print(f"{'Всего продано позиций:':<38} {total_portions:>3} шт.")
+                print(f"{'Слеплено и отпущено пельменей:':<38} ~{total_dumplings:>3} шт.")
+                print("-" * 56)
+                print("📦 Общий расход продуктов за сегодня:")
+                for product, total_amount in total_products.items():
+                    formatted_name, formatted_val = format_amount(product, total_amount)
+                    print(f"   • {formatted_name:<32} {formatted_val}")
+            print("=" * 56)
+
+        else:
+            print("  ! Введите 1, 2 или 0.")
+
+
+if __name__ == "__main__":
+    admin_panel()
